@@ -75,7 +75,7 @@ public class Program
         {
             ServicesContainer.ConfigureService(new PorticoConfig
             {
-                SecretApiKey = System.Environment.GetEnvironmentVariable("SECRET_API_KEY"),
+                SecretApiKey = PaymentUtils.EnvVar("SECRET_API_KEY"),
                 DeveloperId = "000000",
                 VersionNumber = "0000",
                 ServiceUrl = "https://cert.api2.heartlandportico.com"
@@ -112,7 +112,7 @@ public class Program
         // Configuration endpoint
         app.MapGet("/config", () =>
         {
-            var publicKey = System.Environment.GetEnvironmentVariable("PUBLIC_API_KEY") ?? "pk_test_demo_key";
+            var publicKey = PaymentUtils.EnvVar("PUBLIC_API_KEY") ?? "pk_test_demo_key";
             
             return Results.Ok(new ApiResponse<object>
             {
@@ -239,7 +239,9 @@ public class Program
                 // Check if this is an edit operation (has 'id' field)
                 if (!string.IsNullOrEmpty(data.Id))
                 {
-                    return await HandleEditPaymentMethodPhpStyle(data);
+                    using var body = JsonDocument.Parse(json);
+                    var nicknameSent = body.RootElement.TryGetProperty("nickname", out _);
+                    return await HandleEditPaymentMethodPhpStyle(data, nicknameSent);
                 }
 
                 // Create new payment method using payment_token from GP PaymentForm
@@ -282,7 +284,7 @@ public class Program
 
     }
 
-    private static async Task<IResult> HandleEditPaymentMethodPhpStyle(PaymentMethodData data)
+    private static async Task<IResult> HandleEditPaymentMethodPhpStyle(PaymentMethodData data, bool nicknameSent)
     {
         try
         {
@@ -302,7 +304,7 @@ public class Program
             // Update the payment method (only editable fields)
             var editData = new PaymentMethodEditData
             {
-                Nickname = data.Nickname,
+                Nickname = nicknameSent ? data.Nickname : existingMethod.Nickname,
                 IsDefault = data.IsDefault
             };
 
